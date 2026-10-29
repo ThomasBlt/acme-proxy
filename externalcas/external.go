@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/go-acme/lego/v5/acme"
-	"github.com/go-acme/lego/v5/certcrypto"
 	"github.com/go-acme/lego/v5/certificate"
 	"github.com/go-acme/lego/v5/challenge"
 	"github.com/go-acme/lego/v5/challenge/dns01"
@@ -37,9 +36,9 @@ func New(ctx context.Context, opts apiv1.Options) (*ExternalCAS, error) {
 		return nil, err
 	}
 	cas.cfg = cfg
-	key, err := certcrypto.GeneratePrivateKey(cfg.AccountKeyType)
+	key, err := loadAccountKey(cfg.AccountKeyFile)
 	if err != nil {
-		return nil, fmt.Errorf("failed to generate upstream ACME account key of type %s: %w", cfg.AccountKeyType, err)
+		return nil, err
 	}
 	cas.account = &User{Email: cfg.Email, key: key}
 	if cfg.useDNS01 {
