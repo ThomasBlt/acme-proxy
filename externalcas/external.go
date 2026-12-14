@@ -129,8 +129,15 @@ func (c *ExternalCAS) createLegoClient(ctx context.Context) (ACMEClient, error) 
 func (c *ExternalCAS) ensureAccount(cfg *acmeProxyConfig) error {
 	c.accountMu.Lock()
 	defer c.accountMu.Unlock()
-	if c.account.Registration != nil {
+	if c.account != nil && c.account.Registration != nil {
 		return nil
+	}
+	if c.account == nil {
+		key, err := generateAccountKey()
+		if err != nil {
+			return err
+		}
+		c.account = &User{Email: cfg.Email, key: key}
 	}
 
 	client, err := c.newLegoClient(c.ctx, cfg)
