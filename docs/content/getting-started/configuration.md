@@ -89,7 +89,7 @@ Fields under `authority.config` are specific to acme-proxy.
 
 acme-proxy uses one upstream ACME account for all requests. The account is identified by its key. EAB credentials are only used to register it.
 
-`account_key_file` keeps the account across restarts. A missing file is created with a new P-256 key and mode `0600`. The parent directory must exist. An existing file is only read. An unreadable or invalid file stops startup. Without the setting, a new account is registered on every restart, which fails on CAs with single-use EAB keys such as Google Trust Services.
+`account_key_file` keeps the account across restarts. A missing file is created with a new P-384 key and mode `0600`. The parent directory must exist. An existing file is only read. An unreadable or invalid file stops startup. Without the setting, a new account is registered on every restart, which fails on CAs with single-use EAB keys such as Google Trust Services.
 
 Back up the key. Replacing it registers a new account, which requires a new EAB key on single-use CAs.
 
@@ -106,7 +106,7 @@ Back up the key. Replacing it registers a new account, which requires a new EAB 
 On Kubernetes, store the key in a Secret and mount it read-only at the `account_key_file` path:
 
 ```sh
-openssl ecparam -name prime256v1 -genkey -noout > account.key
+openssl ecparam -name secp384r1 -genkey -noout > account.key
 kubectl create secret generic acme-proxy-account --from-file=account.key
 ```
 

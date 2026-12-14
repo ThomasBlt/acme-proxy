@@ -181,7 +181,7 @@ func TestEnsureAccount_FailureIsReturnedAndRetried(t *testing.T) {
 }
 
 func TestLoadAccountKey(t *testing.T) {
-	ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	ecKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,6 +201,9 @@ func TestLoadAccountKey(t *testing.T) {
 		key, err := loadAccountKey("")
 		if err != nil || key == nil {
 			t.Fatalf("loadAccountKey() = %v, %v; want a key", key, err)
+		}
+		if key.Curve != elliptic.P384() {
+			t.Errorf("key.Curve = %v, want P-384", key.Curve)
 		}
 	})
 
@@ -226,6 +229,9 @@ func TestLoadAccountKey(t *testing.T) {
 		first, err := loadAccountKey(path)
 		if err != nil {
 			t.Fatalf("first loadAccountKey() error: %v", err)
+		}
+		if first.Curve != elliptic.P384() {
+			t.Errorf("first.Curve = %v, want P-384", first.Curve)
 		}
 		second, err := loadAccountKey(path)
 		if err != nil {
