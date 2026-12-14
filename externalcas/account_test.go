@@ -214,8 +214,9 @@ func TestLoadAccountKey(t *testing.T) {
 		if err != nil || key == nil {
 			t.Fatalf("loadAccountKey() = %v, %v; want a key", key, err)
 		}
-		if key.Curve != elliptic.P384() {
-			t.Errorf("key.Curve = %v, want P-384", key.Curve)
+		ecKey, ok := key.(*ecdsa.PrivateKey)
+		if !ok || ecKey.Curve != elliptic.P384() {
+			t.Errorf("key = %v, want P-384", key)
 		}
 	})
 
@@ -228,7 +229,8 @@ func TestLoadAccountKey(t *testing.T) {
 		if err != nil {
 			t.Fatalf("loadAccountKey() error: %v", err)
 		}
-		if !key.Equal(ecKey) {
+		ecLoaded, ok := key.(*ecdsa.PrivateKey)
+		if !ok || !ecLoaded.Equal(ecKey) {
 			t.Error("loadAccountKey() returned a different key")
 		}
 		if got, err := os.ReadFile(path); err != nil || string(got) != ecPEM {
@@ -242,14 +244,16 @@ func TestLoadAccountKey(t *testing.T) {
 		if err != nil {
 			t.Fatalf("first loadAccountKey() error: %v", err)
 		}
-		if first.Curve != elliptic.P384() {
-			t.Errorf("first.Curve = %v, want P-384", first.Curve)
+		ecFirst, ok := first.(*ecdsa.PrivateKey)
+		if !ok || ecFirst.Curve != elliptic.P384() {
+			t.Errorf("first.Curve = %v, want P-384", first)
 		}
 		second, err := loadAccountKey(path)
 		if err != nil {
 			t.Fatalf("second loadAccountKey() error: %v", err)
 		}
-		if !first.Equal(second) {
+		ecSecond, ok := second.(*ecdsa.PrivateKey)
+		if !ok || !ecFirst.Equal(ecSecond) {
 			t.Error("second start returned a different key")
 		}
 		info, err := os.Stat(path)

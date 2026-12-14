@@ -416,6 +416,7 @@ func TestCreateCertificate_DirectoryUsesOperationContext(t *testing.T) {
 		Kid:            "test-kid",
 		HmacKey:        "dGVzdC1rZXk",
 		TimeoutSeconds: 2,
+		AccountKeyFile: filepath.Join(t.TempDir(), "account.key"),
 	})})
 	if err != nil {
 		t.Fatal(err)
@@ -482,7 +483,8 @@ func TestCreateLegoClient_AccountKeyType(t *testing.T) {
 			t.Cleanup(func() { http.DefaultTransport = transport })
 
 			hmacKey := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
-			config := fmt.Sprintf(`{"ca_url":%q,"eab_kid":"test-kid","eab_hmac_key":%q%s}`, server.URL+"/directory", hmacKey, tt.keyField)
+			keyFile := filepath.Join(t.TempDir(), "account.key")
+			config := fmt.Sprintf(`{"ca_url":%q,"eab_kid":"test-kid","eab_hmac_key":%q,"account_key_file":%q%s}`, server.URL+"/directory", hmacKey, keyFile, tt.keyField)
 			cas, err := New(t.Context(), apiv1.Options{Config: json.RawMessage(config)})
 			if err != nil {
 				t.Fatal(err)

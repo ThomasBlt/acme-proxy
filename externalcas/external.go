@@ -36,7 +36,7 @@ func New(ctx context.Context, opts apiv1.Options) (*ExternalCAS, error) {
 		return nil, err
 	}
 	cas.cfg = cfg
-	key, err := loadAccountKey(cfg.AccountKeyFile)
+	key, err := loadAccountKey(cfg.AccountKeyFile, cfg.AccountKeyType)
 	if err != nil {
 		return nil, err
 	}
@@ -129,8 +129,15 @@ func (c *ExternalCAS) createLegoClient(ctx context.Context) (ACMEClient, error) 
 func (c *ExternalCAS) ensureAccount(cfg *acmeProxyConfig) error {
 	c.accountMu.Lock()
 	defer c.accountMu.Unlock()
-	if c.account.Registration != nil {
+	if c.account != nil && c.account.Registration != nil {
 		return nil
+	}
+	if c.account == nil {
+		key, err := generateAccountKey(cfg.AccountKeyType)
+		if err != nil {
+			return err
+		}
+		c.account = &User{Email: cfg.Email, key: key}
 	}
 
 	client, err := c.newLegoClient(c.ctx, cfg)
