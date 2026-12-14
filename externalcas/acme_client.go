@@ -48,6 +48,12 @@ func (a *legoClientAdapter) Revoke(ctx context.Context, pemBytes []byte) error {
 	return a.certClient.Revoke(ctx, pemBytes)
 }
 
+// generateAccountKey generates a new ECDSA P-384 private key for the
+// upstream ACME account.
+func generateAccountKey() (*ecdsa.PrivateKey, error) {
+	return ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+}
+
 // loadAccountKey returns the PEM-encoded EC upstream account key stored at path,
 // creating the file on first start if it is missing. Persisting the key keeps the
 // same account across restarts, which CAs with single-use EAB keys (Google Trust
@@ -56,7 +62,7 @@ func (a *legoClientAdapter) Revoke(ctx context.Context, pemBytes []byte) error {
 func loadAccountKey(path string) (*ecdsa.PrivateKey, error) {
 	if path == "" {
 		slog.Warn("account_key_file is not set; a new upstream ACME account will be registered on every restart")
-		return ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		return generateAccountKey()
 	}
 
 	keyPEM, err := os.ReadFile(path)
@@ -82,7 +88,7 @@ func loadAccountKey(path string) (*ecdsa.PrivateKey, error) {
 // existing key is never overwritten, and a partially written file is removed so
 // the next start does not find a corrupt key.
 func createAccountKey(path string) (*ecdsa.PrivateKey, error) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := generateAccountKey()
 	if err != nil {
 		return nil, fmt.Errorf("generating account key: %w", err)
 	}
