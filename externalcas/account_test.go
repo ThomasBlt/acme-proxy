@@ -106,9 +106,10 @@ func writeJSON(t *testing.T, w http.ResponseWriter, status int, v any) {
 func newTestCAS(t *testing.T, srv *httptest.Server) *ExternalCAS {
 	t.Helper()
 	cas, err := New(context.Background(), apiv1.Options{Config: mustMarshalConfig(t, &acmeProxyConfig{
-		CaURL:   srv.URL + "/directory",
-		Kid:     "test-kid",
-		HmacKey: base64.RawURLEncoding.EncodeToString(make([]byte, 32)), // HS256 needs a 256-bit key
+		CaURL:          srv.URL + "/directory",
+		Kid:            "test-kid",
+		HmacKey:        base64.RawURLEncoding.EncodeToString(make([]byte, 32)), // HS256 needs a 256-bit key
+		AccountKeyFile: filepath.Join(t.TempDir(), "account.key"),
 	})})
 	if err != nil {
 		t.Fatalf("New() error: %v", err)

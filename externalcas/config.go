@@ -10,6 +10,8 @@ import (
 	"github.com/go-acme/lego/v5/certcrypto"
 )
 
+const defaultAccountKeyFile = "/opt/acme-proxy/db/account.key"
+
 // Configuration bits for a DNS provider as per Lego docs
 type legoConfig struct {
 	Provider       string            `json:"provider"`
@@ -37,7 +39,8 @@ type acmeProxyConfig struct {
 	Kid     string `json:"eab_kid"`
 	HmacKey string `json:"eab_hmac_key"`
 
-	// Path to the upstream ACME account key; created on first start if missing (optional)
+	// Path to the upstream ACME account key; created on first start if missing
+	// (default /opt/acme-proxy/db/account.key)
 	AccountKeyFile string `json:"account_key_file,omitempty"`
 
 	// Certificate lifetime in days (optional)
@@ -91,6 +94,9 @@ func (c *acmeProxyConfig) Validate() error {
 		c.Metrics.Enabled = true
 	}
 
+	if c.AccountKeyFile == "" {
+		c.AccountKeyFile = defaultAccountKeyFile
+	}
 	if (c.Metrics.Port > 0 && c.Metrics.DataSource == "") || (c.Metrics.Port == 0 && c.Metrics.DataSource != "") {
 		return errors.New("invalid metrics port or dataSource.\nRefer docs https://software.es.net/acme-proxy/configuration")
 	}
