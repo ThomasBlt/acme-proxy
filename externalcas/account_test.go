@@ -147,21 +147,32 @@ func TestEnsureAccount_ReusesExistingAccount(t *testing.T) {
 	}
 }
 
-func TestEnsureAccount_RegistersWhenLookupUnsupported(t *testing.T) {
-	f := &fakeACME{lookupProblem: "urn:ietf:params:acme:error:malformed"}
+func TestEnsureAccount_LookupErrorDoesNotRegisterAndRetries(t *testing.T) {
+	f := &fakeACME{lookupProblem: "urn:ietf:params:acme:error:serverInternal"}
 	cas := newTestCAS(t, newFakeACME(t, f))
 
-	if err := cas.ensureAccount(cas.cfg); err != nil {
-		t.Fatalf("ensureAccount() error: %v", err)
+	if err := cas.ensureAccount(cas.cfg); err == nil {
+		t.Fatal("ensureAccount() succeeded, want error")
 	}
-	if f.lookups != 1 || f.registrations != 1 {
-		t.Errorf("lookups=%d registrations=%d, want 1 and 1", f.lookups, f.registrations)
+	if f.lookups != 1 || f.registrations != 0 {
+		t.Fatalf("lookups=%d registrations=%d, want 1 and 0", f.lookups, f.registrations)
+	}
+	if cas.account.Registration != nil {
+		t.Fatal("account kept after a failed lookup")
+	}
+
+	f.lookupProblem = ""
+	if err := cas.ensureAccount(cas.cfg); err != nil {
+		t.Fatalf("retry ensureAccount() error: %v", err)
+	}
+	if f.lookups != 2 || f.registrations != 1 {
+		t.Errorf("lookups=%d registrations=%d, want 2 and 1", f.lookups, f.registrations)
 	}
 }
 
 func TestEnsureAccount_FailureIsReturnedAndRetried(t *testing.T) {
 	const unauthorized = "urn:ietf:params:acme:error:unauthorized"
-	f := &fakeACME{lookupProblem: unauthorized, registerProblem: unauthorized}
+	f := &fakeACME{registerProblem: unauthorized}
 	cas := newTestCAS(t, newFakeACME(t, f))
 
 	if err := cas.ensureAccount(cas.cfg); err == nil {
@@ -171,7 +182,7 @@ func TestEnsureAccount_FailureIsReturnedAndRetried(t *testing.T) {
 		t.Fatal("account kept after a failed registration")
 	}
 
-	f.lookupProblem, f.registerProblem = "", ""
+	f.registerProblem = ""
 	if err := cas.ensureAccount(cas.cfg); err != nil {
 		t.Fatalf("retry ensureAccount() error: %v", err)
 	}
