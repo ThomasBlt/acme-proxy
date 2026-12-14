@@ -69,6 +69,7 @@ cat > "$CONFIG_FILE" << EOF
       "account_email": "",
       "eab_kid": "",
       "eab_hmac_key": "",
+      "account_key_file": "${DB_DIR}/account.key",
       "dns01": {
         "provider":"",
         "dns_servers":[],

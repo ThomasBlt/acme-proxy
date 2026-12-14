@@ -480,3 +480,21 @@ func TestParseConfig_DNS01AndBothModes(t *testing.T) {
 		})
 	}
 }
+
+func TestParseConfig_AccountKeyFileDefault(t *testing.T) {
+	omitted, err := parseConfig([]byte(`{"ca_url":"https://acme.example.com","eab_kid":"test-kid","eab_hmac_key":"test-hmac"}`))
+	if err != nil {
+		t.Fatalf("parseConfig() unexpected error: %v", err)
+	}
+	if omitted.AccountKeyFile != defaultAccountKeyFile {
+		t.Errorf("AccountKeyFile = %q, want %q", omitted.AccountKeyFile, defaultAccountKeyFile)
+	}
+
+	custom, err := parseConfig([]byte(`{"ca_url":"https://acme.example.com","eab_kid":"test-kid","eab_hmac_key":"test-hmac","account_key_file":"/custom/account.key"}`))
+	if err != nil {
+		t.Fatalf("parseConfig() unexpected error: %v", err)
+	}
+	if custom.AccountKeyFile != "/custom/account.key" {
+		t.Errorf("AccountKeyFile = %q, want %q", custom.AccountKeyFile, "/custom/account.key")
+	}
+}
