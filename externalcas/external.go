@@ -123,10 +123,9 @@ func (c *ExternalCAS) createLegoClient(ctx context.Context) (ACMEClient, error) 
 }
 
 // ensureAccount looks up the upstream account for the account key and registers
-// it if the lookup fails. Registering is safe either way: RFC 8555 §7.3 requires
-// a CA to return the existing account when the key is already registered, which
-// covers CAs that do not support the lookup. It runs once per process; a failed
-// attempt is retried on the next request.
+// a new one only when the CA reports accountDoesNotExist. Any other lookup
+// error is returned so transient failures do not burn a single-use EAB key and
+// are retried on the next request.
 func (c *ExternalCAS) ensureAccount(cfg *acmeProxyConfig) error {
 	c.accountMu.Lock()
 	defer c.accountMu.Unlock()
@@ -140,19 +139,22 @@ func (c *ExternalCAS) ensureAccount(cfg *acmeProxyConfig) error {
 	}
 
 	regStart := time.Now()
-	reg, lookupErr := client.Registration.ResolveAccountByKey(c.ctx)
-	if lookupErr != nil {
+	if metricsEnabled {
+		defer func() {
+			acmeRoundtripDuration.WithLabelValues("register").Observe(time.Since(regStart).Seconds())
+		}()
+	}
+
+	reg, err := client.Registration.ResolveAccountByKey(c.ctx)
+	if err != nil {
 		var problem *acme.ProblemDetails
-		if !errors.As(lookupErr, &problem) || problem.Type != acme.AccountDoesNotExistErrorType {
-			slog.Warn("upstream account lookup failed; registering instead", "error", lookupErr)
+		if !errors.As(err, &problem) || problem.Type != acme.AccountDoesNotExistErrorType {
+			return fmt.Errorf("upstream account lookup failed: %w", err)
 		}
 		reg, err = registerAccount(c.ctx, client, cfg)
-	}
-	if metricsEnabled {
-		acmeRoundtripDuration.WithLabelValues("register").Observe(time.Since(regStart).Seconds())
-	}
-	if err != nil {
-		return fmt.Errorf("lego acme client registration failed with CA: %w", errors.Join(err, lookupErr))
+		if err != nil {
+			return fmt.Errorf("lego acme client registration failed with CA: %w", err)
+		}
 	}
 
 	slog.Info("using upstream ACME account", "account", reg.Location)
