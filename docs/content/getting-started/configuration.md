@@ -94,7 +94,7 @@ The caller's CSR supplies the public key for the issued certificate. The account
 
 acme-proxy uses one upstream ACME account for all requests. The account is identified by its key. EAB credentials are only used to register it.
 
-`account_key_file` keeps the account across restarts (default: `/opt/acme-proxy/db/account.key`). A missing file is created with a new P-384 key and mode `0600`. The parent directory must exist. An existing file is only read. An unreadable or invalid file stops startup.
+`account_key_file` keeps the account across restarts (default: `/opt/acme-proxy/db/account.key`). A missing file is created with a new P-384 key and mode `0600`. The parent directory must exist. An existing file must be a regular, non-symlink file with owner-only permissions (e.g. `0600` or `0400`). An unreadable or invalid file stops startup.
 
 Back up the key. Replacing it registers a new account, which requires a new EAB key on single-use CAs.
 
@@ -121,7 +121,7 @@ volumeMounts:
   - {name: account-key, mountPath: /opt/acme-proxy/account, readOnly: true}
 volumes:
   - name: account-key
-    secret: {secretName: acme-proxy-account, defaultMode: 0440}   # readable via the pod's fsGroup
+    secret: {secretName: acme-proxy-account, defaultMode: 0400}
 ```
 
 ### Upstream CA URLs

@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/go-acme/lego/v5/acme"
+	"github.com/go-acme/lego/v5/certcrypto"
 	"github.com/smallstep/certificates/cas/apiv1"
 )
 
@@ -286,4 +288,72 @@ func TestLoadAccountKey(t *testing.T) {
 			}
 		})
 	}
+
+	if runtime.GOOS != "windows" {
+		for _, perm := range []os.FileMode{0o644, 0o660, 0o604, 0o777} {
+			t.Run(fmt.Sprintf("loose permissions %04o fail", perm), func(t *testing.T) {
+				path := filepath.Join(t.TempDir(), "account.key")
+				if err := os.WriteFile(path, []byte(ecPEM), perm); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := loadAccountKey(path); err == nil {
+					t.Fatalf("loadAccountKey() with perm %04o succeeded, want error", perm)
+				}
+			})
+		}
+	}
+
+	t.Run("symlink fails", func(t *testing.T) {
+		target := filepath.Join(t.TempDir(), "target.key")
+		if err := os.WriteFile(target, []byte(ecPEM), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		symlink := filepath.Join(t.TempDir(), "symlink.key")
+		if err := os.Symlink(target, symlink); err != nil {
+			t.Skipf("symlink not supported: %v", err)
+		}
+		if _, err := loadAccountKey(symlink); err == nil {
+			t.Fatal("loadAccountKey() on symlink succeeded, want error")
+		}
+	})
+
+	t.Run("directory fails", func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "keydir")
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := loadAccountKey(dir); err == nil {
+			t.Fatal("loadAccountKey() on directory succeeded, want error")
+		}
+	})
+
+	t.Run("curve mismatch fails", func(t *testing.T) {
+		p256Key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p256DER, err := x509.MarshalECPrivateKey(p256Key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p256PEM := string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: p256DER}))
+
+		pathP256 := filepath.Join(t.TempDir(), "p256.key")
+		if err := os.WriteFile(pathP256, []byte(p256PEM), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		// Asking for EC384 with a P-256 key must fail.
+		if _, err := loadAccountKey(pathP256, certcrypto.EC384); err == nil {
+			t.Fatal("loadAccountKey(P-256 key, EC384) succeeded, want error")
+		}
+
+		// Asking for EC256 with a P-384 key must fail.
+		pathP384 := filepath.Join(t.TempDir(), "p384.key")
+		if err := os.WriteFile(pathP384, []byte(ecPEM), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := loadAccountKey(pathP384, certcrypto.EC256); err == nil {
+			t.Fatal("loadAccountKey(P-384 key, EC256) succeeded, want error")
+		}
+	})
 }

@@ -3,12 +3,15 @@ package externalcas
 import (
 	"context"
 	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"encoding/pem"
 	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
+	"runtime"
 
 	"github.com/go-acme/lego/v5/acme"
 	"github.com/go-acme/lego/v5/certcrypto"
@@ -57,7 +60,8 @@ func generateAccountKey(keyType certcrypto.KeyType) (crypto.Signer, error) {
 // creating the file on first start if it is missing. Persisting the key keeps the
 // same account across restarts, which CAs with single-use EAB keys (Google Trust
 // Services) require. With no path it generates a key for this process only, so
-// every restart registers a new upstream account.
+// every restart registers a new upstream account. An existing file must be a
+// regular, non-symlink file with owner-only permissions (e.g. 0600 or 0400).
 func loadAccountKey(path string, optKeyType ...certcrypto.KeyType) (crypto.Signer, error) {
 	var keyType certcrypto.KeyType
 	if len(optKeyType) > 0 {
@@ -72,10 +76,25 @@ func loadAccountKey(path string, optKeyType ...certcrypto.KeyType) (crypto.Signe
 		return generateAccountKey(keyType)
 	}
 
-	keyPEM, err := os.ReadFile(path)
+	info, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return createAccountKey(path, keyType)
 	}
+	if err != nil {
+		return nil, fmt.Errorf("reading account key file: %w", err)
+	}
+
+	if info.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("account key file %s must not be a symbolic link", path)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("account key file %s is not a regular file", path)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
+		return nil, fmt.Errorf("account key file %s has loose permissions %04o; must be owner-only (e.g. 0600 or 0400)", path, info.Mode().Perm())
+	}
+
+	keyPEM, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("reading account key file: %w", err)
 	}
@@ -86,6 +105,18 @@ func loadAccountKey(path string, optKeyType ...certcrypto.KeyType) (crypto.Signe
 	key, err := certcrypto.ParsePEMPrivateKey(keyPEM)
 	if err != nil {
 		return nil, fmt.Errorf("account key file %s is not a valid private key: %w", path, err)
+	}
+	if ecKey, ok := key.(*ecdsa.PrivateKey); ok {
+		switch keyType {
+		case certcrypto.EC256:
+			if ecKey.Curve != elliptic.P256() {
+				return nil, fmt.Errorf("account key file %s has curve %s, want P-256", path, ecKey.Curve.Params().Name)
+			}
+		case certcrypto.EC384:
+			if ecKey.Curve != elliptic.P384() {
+				return nil, fmt.Errorf("account key file %s has curve %s, want P-384", path, ecKey.Curve.Params().Name)
+			}
+		}
 	}
 	actualType, err := certcrypto.GetPrivateKeyType(key)
 	if err != nil {
